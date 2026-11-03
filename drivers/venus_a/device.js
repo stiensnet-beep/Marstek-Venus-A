@@ -62,6 +62,15 @@ const CD_TIME_MARGIN = 120;
  */
 const AFTERCARE_MS = (CD_TIME_MARGIN + 600) * 1000;
 
+/**
+ * Nazorg (ms) na het aflopen van cd_time zelf. Een sessie die vroeg stopt
+ * (doel bereikt, de stop-kaart, een andere schakeling) laat de aftelklok van de
+ * batterij doorlopen; pas als die afloopt springt hij naar Passive met 0 W
+ * (3-11-2026: sessie om 05:01 gestopt, om 05:17 naar Passive, daarna uren 0 W).
+ * Daarom loopt de nazorg minstens tot cd_time plus deze speling.
+ */
+const CD_AFTERCARE_MS = 600 * 1000;
+
 module.exports = class VenusADevice extends Homey.Device {
 
   async onInit() {
@@ -79,6 +88,11 @@ module.exports = class VenusADevice extends Homey.Device {
     this._sessionTimer = null;
     this._restorePending = false;
     this._aftercareUntil = 0;
+    // Eindtijd van de aftelklok (cd_time) in de batterij en de modus waarnaar
+    // de nazorg terugzet; die is anders dan de aan-modus als een flow de
+    // batterij tijdens of na de sessie zelf heeft omgezet (de Tesla-flow: uit).
+    this._cdEndsAt = (this._session && this._session.cdEndsAt) || 0;
+    this._restoreMode = null;
 
     this._modeChangedTrigger = this.homey.flow.getDeviceTriggerCard('mode_changed');
 
@@ -219,7 +233,16 @@ module.exports = class VenusADevice extends Homey.Device {
     const { keepSession, ...protocolOptions } = options;
     if (!keepSession) {
       this._restorePending = false;
-      this._aftercareUntil = 0;
+      if (String(mode).toLowerCase() === 'passive') {
+        // Zelf voor Passive gekozen: de nazorg mag dat niet terugdraaien.
+        this._aftercareUntil = 0;
+        this._cdEndsAt = 0;
+      } else {
+        // De aftelklok van een sessie loopt door; springt de batterij straks
+        // naar Passive, dan terug naar deze modus.
+        this._restoreMode = { mode, enable: protocolOptions.enable !== false };
+        this._aftercareUntil = this._cdEndsAt ? this._cdEndsAt + CD_AFTERCARE_MS : 0;
+      }
       if (this._session) await this._clearSession(`modus ${mode} van buitenaf ingesteld`);
     }
 
@@ -303,7 +326,10 @@ module.exports = class VenusADevice extends Homey.Device {
 
     // Eerst de sessie vastleggen, dan pas schakelen: zo ziet de uitleesronde die
     // tijdens het schakelen loopt de sessie al en grijpt hij niet in.
-    await this._setSession({ power: watt, targetSoc: target, endsAt: Date.now() + duration * 1000 });
+    const cdEndsAt = Date.now() + (duration + CD_TIME_MARGIN) * 1000;
+    this._cdEndsAt = cdEndsAt;
+    this._restoreMode = null;
+    await this._setSession({ power: watt, targetSoc: target, endsAt: Date.now() + duration * 1000, cdEndsAt });
 
     try {
       await this.setMode('Passive', {
@@ -492,9 +518,12 @@ module.exports = class VenusADevice extends Homey.Device {
     const passive = String(this._mode || '').toLowerCase() === 'passive';
     if (!session) {
       if (passive && Date.now() < this._aftercareUntil) {
-        this.log('Passive na afloop van cd_time; terug naar de aan-modus');
+        this.log('Passive na afloop van cd_time; terugzetten');
         this._restorePending = true;
         await this._restoreAfterSession();
+      } else if (this._aftercareUntil && Date.now() >= this._aftercareUntil) {
+        this._aftercareUntil = 0;
+        this._cdEndsAt = 0;
       }
       return;
     }
@@ -514,19 +543,21 @@ module.exports = class VenusADevice extends Homey.Device {
 
   async _endChargeSession(reason) {
     await this._clearSession(reason);
-    this._aftercareUntil = Date.now() + AFTERCARE_MS;
+    this._aftercareUntil = Math.max(Date.now() + AFTERCARE_MS, this._cdEndsAt + CD_AFTERCARE_MS);
+    this._restoreMode = null;
     this._restorePending = true;
     await this._restoreAfterSession();
   }
 
   async _restoreAfterSession() {
     const { modeOn } = this._getSettings();
+    const { mode, enable } = this._restoreMode || { mode: modeOn, enable: true };
     try {
-      await this.setMode(modeOn, { enable: true, keepSession: true });
+      await this.setMode(mode, { enable, keepSession: true });
       this._restorePending = false;
-      this.log(`Na het laden teruggezet naar ${modeOn}`);
+      this.log(`Na het laden teruggezet naar ${mode}`);
     } catch (err) {
-      this.error(`Terugzetten naar ${modeOn} mislukt, volgende ronde opnieuw:`, err.message);
+      this.error(`Terugzetten naar ${mode} mislukt, volgende ronde opnieuw:`, err.message);
     }
   }
 

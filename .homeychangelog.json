@@ -1,4 +1,8 @@
 {
+  "0.4.2": {
+    "en": "A charge session that stopped early (target reached, the stop card or another switch) left the battery countdown (cd_time) running. When it ran out later, the battery jumped to Passive with 0 W and stayed there, outside the self-consumption floor. The app now keeps watching until that countdown has really ended and switches the battery back to the mode it should be in (the on mode, or the mode another flow set in the meantime).",
+    "nl": "Een laadsessie die vroeg stopte (doel bereikt, de stop-kaart of een andere schakeling) liet de aftelklok van de batterij (cd_time) doorlopen. Liep die later af, dan sprong de batterij naar Passive met 0 W en bleef daar staan, buiten de ondergrens van zelfconsumptie. De app let nu op tot die aftelklok echt is afgelopen en zet de batterij terug in de modus die hoort (de aan-modus, of de modus die een andere flow intussen instelde)."
+  },
   "0.4.1": {
     "en": "After a 'Charge from the grid' session the battery could jump back to Passive with 0 W for a few minutes when its own countdown (cd_time) ran out. The app now watches for that during the first minutes after a session and switches the battery back to the 'on' mode.",
     "nl": "Na een sessie 'Laden van het net' kon de batterij een paar minuten terugspringen naar Passive met 0 W zodra zijn eigen aftelklok (cd_time) afliep. De app let daar nu in de eerste minuten na een sessie op en zet de batterij dan terug in de aan-modus."
