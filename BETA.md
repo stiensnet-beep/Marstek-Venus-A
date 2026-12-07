@@ -1,6 +1,6 @@
 # Marstek Venus voor Homey — **BETA**
 
-**Gemaakt door JPD** · versie `0.3.0` (BETA 2) · Homey SDK 3 (lokaal)
+**Gemaakt door JPD** · versie `0.5.2` (BETA) · Homey SDK 3 (lokaal)
 
 > Homey staat geen pre-release versienummers toe (`0.1.0-beta.1` werd door de validator
 > geweigerd). In het app-manifest staat daarom `0.1.0`; de BETA-status blijkt uit de
@@ -23,7 +23,7 @@
 
 | Wel | Nog niet |
 |---|---|
-| Getest en werkend op een **Venus E 3.0** (fw 150) en een **Venus A** (fw 148) | Getest op de Venus C, D, E mini en Jupiter — de API-documentatie noemt ze, maar we hebben ze niet in handen gehad |
+| Getest en werkend op een **Venus E 3.0** en een **Venus A** (beide fw 151; eerder fw 150 en 148) | Getest op de Venus C, D, E mini en Jupiter — de API-documentatie noemt ze, maar we hebben ze niet in handen gehad |
 | Uitlezen van modus, SOC, vermogen, temperatuur, kWh-tellers en WiFi-signaal + aan/uit schakelen vanuit Homey-flows | PV-ingangen, DOD-instellingen en sturen op een doelvermogen |
 | Werkt naast de bestaande Venus E-app | Garantie op werking na een firmware-update van Marstek |
 | Fouten worden duidelijk gemeld en de app herstelt zichzelf | Ondersteuning van Marstek zelf (het is geen officiële integratie) |
@@ -347,3 +347,7 @@ node tools\marstek-cli.js --host 192.168.1.51 wifi-status
 | Versie | Datum | Wijziging |
 |---|---|---|
 | `0.1.0` (BETA 1) | 18-09-2026 | Eerste BETA: UDP-protocol volgens de officiële API, aan/uit + modi, eigen koppelwizard, robuustheid tegen de wisselvallige UDP-server. Getest op Venus E 3.0 (fw 150) en Venus A (fw 148). |
+| `0.4.3` | 06-12-2026 | Laden hervatten als de batterij in Passive vanzelf naar 0 W zakt (Venus A, fw 151). |
+| `0.5.0` | 06-12-2026 | Venus E 3.0 volledig getest in deze app (naam "Marstek Venus A / E"); opgeslagen energie (kWh) als capaciteit. |
+| `0.5.1` | 06-12-2026 | Nazorg ook na "uit" en binnen 5 minuten weer "aan"; nazorg overleeft een herstart van de app; energie en temperatuur na elkaar uitlezen in plaats van tegelijk. |
+| `0.5.2` | 07-12-2026 | Vasthouden op 0 W na het bereiken van het doel; commando opnieuw sturen als de batterij uit Passive valt; logboek van sessiegebeurtenissen in de apparaatinstellingen. |

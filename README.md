@@ -1,9 +1,9 @@
 # Marstek Venus — Homey app (**BETA**)
 
-**Gemaakt door JPD** · versie `0.4.1` (BETA) · Homey SDK 3 (lokaal)
+**Gemaakt door JPD** · versie `0.5.2` (BETA) · Homey SDK 3 (lokaal)
 
-> **BETA:** de app werkt en is getest op een **Venus E 3.0 (fw 150)** en een **Venus A
-> (fw 148)**, maar is nog niet breed uitgerold en is geen officiele Marstek-integratie.
+> **BETA:** de app werkt en is getest op een **Venus E 3.0** en een **Venus A** (beide
+> fw 151, eerder fw 150 en 148), maar is nog niet breed uitgerold en is geen officiele Marstek-integratie.
 > Lees [`BETA.md`](BETA.md) voor de status, de geteste hardware, de risico's en de
 > technische uitleg. Gebruik op eigen verantwoordelijkheid.
 
@@ -72,18 +72,32 @@ daar niets aan toe en kan naast die app bestaan.
   hooguit een aantal minuten, bijvoorbeeld in de goedkoopste kwartieren van een dynamisch
   contract. De app zet de batterij daarvoor in `Passive` en daarna zelf terug in de
   aan-modus (normaal `Auto`), ook als de batterij even niet antwoordt. Elke andere
-  schakeling (aan/uit, de modus-kaart, de Marstek-app) beëindigt de sessie, zodat
-  bestaande flows voorrang houden.
+  schakeling via Homey (aan/uit, de modus-kaart) beëindigt de sessie, zodat bestaande
+  flows voorrang houden.
 
-  > Tip bij twee batterijen op één meter: laat ze altijd **samen** laden. Laadt er één
-  > terwijl de ander op zelfconsumptie staat, dan ontlaadt de ander evenveel extra om de
-  > meter op 0 te houden, en laadt de eerste in feite uit de tweede, met verlies.
+  Wat de app tijdens een sessie zelf regelt:
+  - **Hervatten:** zakt de batterij in `Passive` vanzelf naar 0 W, of valt hij uit
+    `Passive` (beide gezien op fw 151), dan stuurt de app het commando opnieuw. Kies je
+    tijdens een sessie in de Marstek-app een andere modus, dan wordt dat dus
+    teruggedraaid; stop de sessie via Homey.
+  - **Vasthouden** (sinds 0.5.2): is het doel bereikt terwijl de tijd nog loopt, dan
+    blijft de batterij tot de eindtijd op 0 W staan. Dat geldt ook als hij bij de start
+    al op het doel zit.
+  - **Nazorg:** loopt de aftelklok van de batterij af nadat hij al is teruggezet, dan
+    springt hij op fw 148 en 151 naar `Passive` met 0 W. De app zet hem dan opnieuw
+    terug, ook na "uit" en binnen 5 minuten weer "aan" (sinds 0.5.1).
+
+  > Tip bij twee batterijen op één meter: start ze altijd **samen**, met dezelfde duur.
+  > Laadt er één terwijl de ander op zelfconsumptie staat, dan ontlaadt de ander evenveel
+  > extra om de meter op 0 te houden, en laadt de eerste in feite uit de tweede, met
+  > verlies. Door het vasthouden gebeurt dat niet meer als de ene eerder vol is.
 
 - *Stop laden van het net* (sinds 0.4.0): beëindigt de sessie en zet de batterij terug.
 
 **Flows — conditie**
 - *Batterijmodus is ...*: vergelijkt de actuele modus met de gekozen modus.
-- *Laden van het net loopt / loopt niet* (sinds 0.4.0).
+- *Laden van het net loopt / loopt niet* (sinds 0.4.0). Vasthouden op 0 W telt als
+  "loopt niet".
 - Daarnaast kun je de standaard Homey-conditiekaarten voor `onoff` gebruiken.
 
 **Flows — trigger**
@@ -288,6 +302,7 @@ IP's met je router (of met de netwerkinfo in de Marstek-app) en koppel alleen de
 | **Vermogen in Manual-modus** | `800` | Watt voor `Manual` en `Passive`, bij aan/uit en bij de flowkaart zonder eigen vermogen |
 | **Schemaslot voor Manual** | `0` | Tijdslot (0-9) van het batterijschema dat `Manual` schrijft; kies er een dat je in de Marstek-app niet gebruikt |
 | **WiFi van de batterij** | *automatisch* | Alleen-lezen: SSID, signaalsterkte, IP, gateway/subnetmasker en MAC, gevuld uit `Wifi.GetStatus` |
+| **Logboek laadsessies** | *automatisch* | Alleen-lezen (sinds 0.5.2): de laatste 40 gebeurtenissen met tijdstip, zoals start en einde van een sessie, hervatten en elke moduswissel |
 
 Het "aan/uit"-vinkje in Homey wordt afgeleid uit de modus: **uit = de modus die bij
 uitschakelen is ingesteld**, elke andere modus betekent **aan**. Kies je voor aan én

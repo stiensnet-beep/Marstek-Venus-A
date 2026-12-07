@@ -1,8 +1,8 @@
 {
   "id": "venus_a",
   "name": {
-    "en": "Marstek Venus A",
-    "nl": "Marstek Venus A"
+    "en": "Marstek Venus A / E",
+    "nl": "Marstek Venus A / E"
   },
   "class": "battery",
   "capabilities": [
@@ -11,6 +11,7 @@
     "measure_power",
     "meter_power.charged",
     "meter_power.discharged",
+    "meter_power.capacity",
     "measure_temperature",
     "measure_signal_strength",
     "operation_mode"
@@ -57,6 +58,13 @@
         "en": "Wi-Fi signal",
         "nl": "WiFi-signaal"
       }
+    },
+    "meter_power.capacity": {
+      "title": {
+        "en": "Stored energy",
+        "nl": "Opgeslagen energie"
+      },
+      "decimals": 2
     }
   },
   "energy": {
@@ -139,11 +147,36 @@
           },
           "value": "Auto",
           "values": [
-            { "id": "Auto", "label": { "en": "Auto (self consumption)" } },
-            { "id": "AI", "label": { "en": "AI" } },
-            { "id": "UPS", "label": { "en": "UPS (backup)" } },
-            { "id": "Manual", "label": { "en": "Manual (schedule / fixed power)" } },
-            { "id": "Passive", "label": { "en": "Passive (external control)" } }
+            {
+              "id": "Auto",
+              "label": {
+                "en": "Auto (self consumption)"
+              }
+            },
+            {
+              "id": "AI",
+              "label": {
+                "en": "AI"
+              }
+            },
+            {
+              "id": "UPS",
+              "label": {
+                "en": "UPS (backup)"
+              }
+            },
+            {
+              "id": "Manual",
+              "label": {
+                "en": "Manual (schedule / fixed power)"
+              }
+            },
+            {
+              "id": "Passive",
+              "label": {
+                "en": "Passive (external control)"
+              }
+            }
           ]
         },
         {
@@ -155,11 +188,36 @@
           },
           "value": "Manual",
           "values": [
-            { "id": "Manual", "label": { "en": "Manual (schedule disabled = battery idle)" } },
-            { "id": "UPS", "label": { "en": "UPS (backup disabled)" } },
-            { "id": "Passive", "label": { "en": "Passive (0 W, external control)" } },
-            { "id": "Auto", "label": { "en": "Auto with auto_cfg disabled" } },
-            { "id": "AI", "label": { "en": "AI with ai_cfg disabled" } }
+            {
+              "id": "Manual",
+              "label": {
+                "en": "Manual (schedule disabled = battery idle)"
+              }
+            },
+            {
+              "id": "UPS",
+              "label": {
+                "en": "UPS (backup disabled)"
+              }
+            },
+            {
+              "id": "Passive",
+              "label": {
+                "en": "Passive (0 W, external control)"
+              }
+            },
+            {
+              "id": "Auto",
+              "label": {
+                "en": "Auto with auto_cfg disabled"
+              }
+            },
+            {
+              "id": "AI",
+              "label": {
+                "en": "AI with ai_cfg disabled"
+              }
+            }
           ],
           "hint": {
             "en": "The mode is applied with its sub-configuration switched OFF (enable = 0). Manual with no active schedule makes the battery idle.",
@@ -208,38 +266,74 @@
         {
           "id": "wifi_ssid",
           "type": "label",
-          "label": { "en": "Network (SSID)", "nl": "Netwerk (SSID)" },
+          "label": {
+            "en": "Network (SSID)",
+            "nl": "Netwerk (SSID)"
+          },
           "value": "onbekend"
         },
         {
           "id": "wifi_rssi",
           "type": "label",
-          "label": { "en": "Signal strength", "nl": "Signaalsterkte" },
+          "label": {
+            "en": "Signal strength",
+            "nl": "Signaalsterkte"
+          },
           "value": "onbekend"
         },
         {
           "id": "wifi_ip",
           "type": "label",
-          "label": { "en": "IP address (battery)", "nl": "IP-adres (batterij)" },
+          "label": {
+            "en": "IP address (battery)",
+            "nl": "IP-adres (batterij)"
+          },
           "value": "onbekend"
         },
         {
           "id": "wifi_gateway",
           "type": "label",
-          "label": { "en": "Gateway / netmask", "nl": "Gateway / subnetmasker" },
+          "label": {
+            "en": "Gateway / netmask",
+            "nl": "Gateway / subnetmasker"
+          },
           "value": "onbekend"
         },
         {
           "id": "wifi_mac",
           "type": "label",
-          "label": { "en": "Wi-Fi MAC address", "nl": "WiFi-MAC-adres" },
+          "label": {
+            "en": "Wi-Fi MAC address",
+            "nl": "WiFi-MAC-adres"
+          },
           "value": "onbekend"
         },
         {
           "id": "wifi_bijgewerkt",
           "type": "label",
-          "label": { "en": "Last read", "nl": "Laatst uitgelezen" },
+          "label": {
+            "en": "Last read",
+            "nl": "Laatst uitgelezen"
+          },
           "value": "onbekend"
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "label": {
+        "en": "Charge session log (read-only)",
+        "nl": "Logboek laadsessies (alleen lezen)"
+      },
+      "children": [
+        {
+          "id": "sessie_logboek",
+          "type": "label",
+          "label": {
+            "en": "Latest events",
+            "nl": "Laatste gebeurtenissen"
+          },
+          "value": "nog leeg"
         }
       ]
     }

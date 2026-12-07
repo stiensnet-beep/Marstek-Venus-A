@@ -1,4 +1,16 @@
 {
+  "0.5.1": {
+    "en": "A Venus A that is switched off and on again within five minutes no longer switches itself off afterwards: when the countdown of the off command (Passive, 300 s) ran out, the battery jumped back to Passive with 0 W and stayed there (seen on firmware 151; a Venus E 3.0 does not do this). The app now also watches this countdown and puts the battery back in the mode you chose. The watch survives a restart of the app. Energy counters and temperature are now read one after the other instead of at the same time, which is gentler on the UDP server of the battery.",
+    "nl": "Een Venus A die je uitzet en binnen vijf minuten weer aanzet, zet zichzelf daarna niet meer uit: liep de aftelklok van het uit-commando (Passive, 300 s) af, dan sprong de batterij terug naar Passive met 0 W en bleef daar staan (gezien op firmware 151; een Venus E 3.0 doet dit niet). De app let nu ook op deze aftelklok en zet de batterij terug in de modus die je koos. Dat opletten overleeft een herstart van de app. De energietellers en de temperatuur worden nu na elkaar uitgelezen in plaats van tegelijk; dat is rustiger voor de UDP-server van de batterij."
+  },
+  "0.5.0": {
+    "en": "The Venus E (3.0) can now be paired too, over the same local UDP API. New: stored energy (kWh). A charge session now resumes by itself when the battery drops to 0 W in Passive mode before the target is reached (seen on firmware 151).",
+    "nl": "Ook de Venus E (3.0) kan nu gekoppeld worden, via dezelfde lokale UDP-API. Nieuw: opgeslagen energie (kWh). Een laadsessie hervat zichzelf als de batterij in Passive naar 0 W zakt voordat het doel bereikt is (gezien op firmware 151)."
+  },
+  "0.4.3": {
+    "en": "During a charge session (\"Charge from the grid\") the battery is in Passive mode. If Passive is also the off mode, Homey showed the battery as off while it was charging. It now shows as on for as long as the charge session runs.",
+    "nl": "Tijdens een laadsessie (\"Laden van het net\") staat de batterij op Passive. Als Passive ook de uit-modus is, toonde Homey de batterij als uit terwijl hij laadde. Nu staat hij aan zolang de laadsessie loopt."
+  },
   "0.4.2": {
     "en": "A charge session that stopped early (target reached, the stop card or another switch) left the battery countdown (cd_time) running. When it ran out later, the battery jumped to Passive with 0 W and stayed there, outside the self-consumption floor. The app now keeps watching until that countdown has really ended and switches the battery back to the mode it should be in (the on mode, or the mode another flow set in the meantime).",
     "nl": "Een laadsessie die vroeg stopte (doel bereikt, de stop-kaart of een andere schakeling) liet de aftelklok van de batterij (cd_time) doorlopen. Liep die later af, dan sprong de batterij naar Passive met 0 W en bleef daar staan, buiten de ondergrens van zelfconsumptie. De app let nu op tot die aftelklok echt is afgelopen en zet de batterij terug in de modus die hoort (de aan-modus, of de modus die een andere flow intussen instelde)."
@@ -42,5 +54,9 @@
   "0.1.1": {
     "en": "Fixed a broken app.json build script, a settings bug where a new poll interval or IP address only took effect after restarting the app, and a battery percentage that could get stuck at 100%. Also capped retry timing so flow cards can no longer time out, reduced network traffic from the mode condition card, and cleaned up the pairing screen and build tooling.",
     "nl": "Kapot app.json-bouwscript verwijderd, een instellingenbug opgelost waarbij een nieuw poll-interval of IP-adres pas na herstart werkte, en een batterijpercentage dat kon vastlopen op 100%. Ook de retry-timing beperkt zodat flowkaarten niet meer kunnen timeouten, netwerkverkeer van de moduscheck verminderd, en het koppelscherm en de buildtools opgeschoond."
+  },
+  "0.5.2": {
+    "en": "Charging from the grid: a battery that reaches its target now holds at 0 W until the end time instead of returning to its normal mode, so it no longer discharges into a second battery that is still charging. A battery that drops out of Passive during a session is put back. New read-only log of session events in the device settings.",
+    "nl": "Laden van het net: een batterij die zijn doel bereikt, blijft nu tot de eindtijd op 0 W staan in plaats van terug te gaan naar de gewone modus. Zo ontlaadt hij niet meer in een tweede batterij die nog laadt. Valt een batterij tijdens een sessie uit Passive, dan zet de app hem terug. Nieuw: een logboek van sessiegebeurtenissen (alleen lezen) in de apparaatinstellingen."
   }
 }

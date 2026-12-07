@@ -71,6 +71,67 @@ const AFTERCARE_MS = (CD_TIME_MARGIN + 600) * 1000;
  */
 const CD_AFTERCARE_MS = 600 * 1000;
 
+/**
+ * Laden hervatten. Gemeten op een Venus A (fw 151, 6-12-2026): tijdens een
+ * laadsessie in Passive ging de batterij twee keer vanzelf naar 0 W (na 13 en
+ * na 24 minuten), bleef in Passive staan en laadde niet meer, ook niet toen het
+ * huis weer weinig vroeg. Een nieuw Passive-commando liet hem meteen weer laden.
+ * Daarom: loopt er een sessie, is het doel niet bereikt en laadt hij al
+ * RESUME_AFTER_MS lang minder dan RESUME_MIN_W, dan het commando opnieuw sturen.
+ * Na RESUME_MAX keer zonder resultaat stopt de sessie (de batterij wil niet).
+ */
+const RESUME_MIN_W = 50;
+const RESUME_AFTER_MS = 2 * 60 * 1000;
+const RESUME_MAX = 10;
+
+/**
+ * Aftelklok (s) van een Passive-commando zonder eigen duur: "uit" met Passive
+ * als uit-modus, en de modus-kaart. Loopt de klok af terwijl de batterij nog
+ * in Passive staat, dan blijft hij op 0 W staan. Is hij binnen die tijd al
+ * teruggezet (uit en binnen 5 minuten weer aan), dan springt een Venus A na
+ * afloop toch naar Passive met 0 W en blijft daar (fw 151, 6-12-2026: uit
+ * 16:32:39, aan 16:32:55, vanzelf Passive om 16:37:43). Een Venus E 3.0 doet
+ * dat ook (7-12-2026). Daarom onthoudt de app ook van deze klok de eindtijd.
+ */
+const PASSIVE_CD_TIME = 300;
+
+/**
+ * Store-sleutel van de nazorg (eindtijd van de aftelklok, einde van de nazorg
+ * en de modus om naar terug te zetten), zodat die een herstart van de app
+ * overleeft. Zonder dit zette na een herstart niemand de batterij terug als
+ * de klok afliep; na de knop "laden tot vol" kan die klok 12 uur lopen.
+ */
+const AFTERCARE_KEY = 'aftercare';
+
+/**
+ * Vasthouden. Is het doel bereikt terwijl de sessie nog loopt, dan gaat de
+ * batterij niet terug naar de aan-modus maar blijft hij tot de eindtijd in
+ * Passive op 0 W. Anders ontlaadt hij in Auto in een tweede batterij op
+ * dezelfde meter die nog van het net laadt (7-12-2026: de Venus E leverde 25
+ * minuten 1300-1500 W aan de ladende Venus A). Korter dan HOLD_MIN_S voor het
+ * einde loont dat niet meer en stopt de sessie gewoon.
+ */
+const HOLD_MIN_S = 60;
+
+/**
+ * Valt de batterij tijdens een sessie uit Passive (7-12-2026: de Venus E ging
+ * om 04:33 op 87 % naar Auto, doel 100 %), dan stuurt de app het commando
+ * opnieuw. Wie de batterij via Homey anders schakelt, beëindigt de sessie
+ * eerst; dit gaat dus alleen over wat de batterij zelf doet of wat in de
+ * Marstek-app wordt gekozen. De eerste SWITCH_GRACE_MS na een commando telt
+ * een andere modus niet: het schakelen kan dan nog onderweg zijn.
+ */
+const SWITCH_GRACE_MS = 45 * 1000;
+
+/**
+ * Logboek van sessiegebeurtenissen: de laatste EVENT_LOG_MAX regels in de
+ * store en als tekst in de apparaatinstelling EVENT_LOG_SETTING, zodat
+ * achteraf (ook via de Web API) te zien is waarom een batterij stopte.
+ */
+const EVENT_LOG_KEY = 'event_log';
+const EVENT_LOG_SETTING = 'sessie_logboek';
+const EVENT_LOG_MAX = 40;
+
 module.exports = class VenusADevice extends Homey.Device {
 
   async onInit() {
@@ -91,8 +152,13 @@ module.exports = class VenusADevice extends Homey.Device {
     // Eindtijd van de aftelklok (cd_time) in de batterij en de modus waarnaar
     // de nazorg terugzet; die is anders dan de aan-modus als een flow de
     // batterij tijdens of na de sessie zelf heeft omgezet (de Tesla-flow: uit).
-    this._cdEndsAt = (this._session && this._session.cdEndsAt) || 0;
-    this._restoreMode = null;
+    const nazorg = this.getStoreValue(AFTERCARE_KEY) || {};
+    this._aftercareUntil = Number(nazorg.aftercareUntil) || 0;
+    this._cdEndsAt = (this._session && this._session.cdEndsAt) || Number(nazorg.cdEndsAt) || 0;
+    this._restoreMode = (nazorg.restoreMode && nazorg.restoreMode.mode) ? nazorg.restoreMode : null;
+    this._aftercareSaved = null;
+    const regels = this.getStoreValue(EVENT_LOG_KEY);
+    this._events = Array.isArray(regels) ? regels.slice(-EVENT_LOG_MAX) : [];
 
     this._modeChangedTrigger = this.homey.flow.getDeviceTriggerCard('mode_changed');
 
@@ -233,10 +299,13 @@ module.exports = class VenusADevice extends Homey.Device {
     const { keepSession, ...protocolOptions } = options;
     if (!keepSession) {
       this._restorePending = false;
+      await this._logEvent(`Homey schakelt naar ${mode}${protocolOptions.enable === false ? ' (uit)' : ''}`);
       if (String(mode).toLowerCase() === 'passive') {
-        // Zelf voor Passive gekozen: de nazorg mag dat niet terugdraaien.
+        // Zelf voor Passive gekozen: de nazorg mag dat niet terugdraaien. De
+        // eindtijd van de aftelklok wel onthouden: wordt de batterij binnen die
+        // tijd weer omgezet, dan start hieronder de nazorg (zie PASSIVE_CD_TIME).
         this._aftercareUntil = 0;
-        this._cdEndsAt = 0;
+        this._cdEndsAt = Date.now() + (Number(protocolOptions.cdTime) || PASSIVE_CD_TIME) * 1000;
       } else {
         // De aftelklok van een sessie loopt door; springt de batterij straks
         // naar Passive, dan terug naar deze modus.
@@ -244,6 +313,7 @@ module.exports = class VenusADevice extends Homey.Device {
         this._aftercareUntil = this._cdEndsAt ? this._cdEndsAt + CD_AFTERCARE_MS : 0;
       }
       if (this._session) await this._clearSession(`modus ${mode} van buitenaf ingesteld`);
+      await this._saveAftercare();
     }
 
     const settings = this._getSettings();
@@ -260,6 +330,7 @@ module.exports = class VenusADevice extends Homey.Device {
       // terugleescontrole hieronder ruim binnen Homey's 30s flow-timeout blijft.
       attempts: 3,
       retryDelay: 1500,
+      cdTime: PASSIVE_CD_TIME,
       ...protocolOptions,
     });
 
@@ -318,32 +389,36 @@ module.exports = class VenusADevice extends Homey.Device {
       throw new Error('Doel of duur ontbreekt');
     }
 
+    // Al op het doel: niet laden, maar wel vasthouden op 0 W tot de eindtijd
+    // (zie HOLD_MIN_S), zodat hij niet in een andere ladende batterij ontlaadt.
     const soc = this.getCapabilityValue('measure_battery');
-    if (Number.isFinite(soc) && soc >= target) {
-      this.log(`Laden van het net overgeslagen: ${soc}% is al >= doel ${target}%`);
-      return false;
-    }
+    const holding = Number.isFinite(soc) && soc >= target;
 
     // Eerst de sessie vastleggen, dan pas schakelen: zo ziet de uitleesronde die
     // tijdens het schakelen loopt de sessie al en grijpt hij niet in.
     const cdEndsAt = Date.now() + (duration + CD_TIME_MARGIN) * 1000;
     this._cdEndsAt = cdEndsAt;
     this._restoreMode = null;
-    await this._setSession({ power: watt, targetSoc: target, endsAt: Date.now() + duration * 1000, cdEndsAt });
+    await this._saveAftercare();
+    await this._setSession({
+      power: watt, targetSoc: target, endsAt: Date.now() + duration * 1000, cdEndsAt, startedAt: Date.now(), holding,
+    });
 
     try {
       await this.setMode('Passive', {
-        power: PASSIVE_CHARGE_SIGN * watt,
+        power: holding ? 0 : PASSIVE_CHARGE_SIGN * watt,
         cdTime: duration + CD_TIME_MARGIN,
         keepSession: true,
       });
     } catch (err) {
-      await this._clearSession('schakelen naar Passive mislukt');
+      await this._clearSession(`schakelen naar Passive mislukt (${err.message})`);
       throw err;
     }
 
-    this.log(`Laden van het net: ${watt} W tot ${target}%, hooguit ${duration / 60} min`);
-    return true;
+    await this._logEvent(holding
+      ? `Sessie: ${soc}% is al >= doel ${target}%; vasthouden op 0 W, hooguit ${duration / 60} min`
+      : `Sessie: laden met ${watt} W tot ${target}%, hooguit ${duration / 60} min`);
+    return !holding;
   }
 
   /** Lopende laadsessie stoppen en de batterij terugzetten in de aan-modus. */
@@ -357,8 +432,9 @@ module.exports = class VenusADevice extends Homey.Device {
     return true;
   }
 
+  /** Loopt er een sessie die nog laadt? Vasthouden op 0 W telt niet als laden. */
   isChargeSessionActive() {
-    return Boolean(this._session);
+    return Boolean(this._session && !this._session.holding);
   }
 
   /* ---------------------------------------------------------------- *
@@ -371,6 +447,7 @@ module.exports = class VenusADevice extends Homey.Device {
       'measure_power',
       'meter_power.charged',
       'meter_power.discharged',
+      'meter_power.capacity',
       'measure_temperature',
       'measure_signal_strength',
       'operation_mode',
@@ -518,26 +595,132 @@ module.exports = class VenusADevice extends Homey.Device {
     const passive = String(this._mode || '').toLowerCase() === 'passive';
     if (!session) {
       if (passive && Date.now() < this._aftercareUntil) {
-        this.log('Passive na afloop van cd_time; terugzetten');
+        await this._logEvent('Batterij sprong naar Passive na afloop van de aftelklok; terugzetten');
         this._restorePending = true;
         await this._restoreAfterSession();
       } else if (this._aftercareUntil && Date.now() >= this._aftercareUntil) {
         this._aftercareUntil = 0;
         this._cdEndsAt = 0;
+        await this._saveAftercare();
       }
       return;
     }
 
+    const now = Date.now();
+    if (now >= session.endsAt) {
+      await this._endChargeSession('maximale duur verstreken');
+      return;
+    }
+
     if (this._mode && !passive) {
-      await this._clearSession(`batterij staat nu in ${this._mode}`);
+      // Uit Passive gevallen zonder dat Homey dat deed: opnieuw sturen (zie SWITCH_GRACE_MS).
+      if (now - (session.resumedAt || session.startedAt || 0) < SWITCH_GRACE_MS) return;
+      await this._resumeSession(session, `batterij stond in ${this._mode} in plaats van Passive`);
       return;
     }
 
     const soc = status && Number.isFinite(status.soc) ? status.soc : null;
-    if (soc !== null && soc >= session.targetSoc) {
-      await this._endChargeSession(`doel ${session.targetSoc}% bereikt`);
-    } else if (Date.now() >= session.endsAt) {
-      await this._endChargeSession('maximale duur verstreken');
+    const power = status && Number.isFinite(status.power) ? status.power : null; // + = laden
+    if (session.holding) {
+      // Laadt hij tijdens het vasthouden toch nog, dan is het 0 W-commando niet aangekomen.
+      if (power !== null && power >= RESUME_MIN_W
+        && now - (session.resumedAt || session.startedAt || 0) >= SWITCH_GRACE_MS) {
+        await this._resumeSession(session, `batterij laadt nog met ${power} W tijdens vasthouden`);
+      }
+    } else if (soc !== null && soc >= session.targetSoc) {
+      if (session.endsAt - now < HOLD_MIN_S * 1000) {
+        await this._endChargeSession(`doel ${session.targetSoc}% bereikt`);
+      } else {
+        await this._resumeSession({ ...session, holding: true, resumes: 0 },
+          `doel ${session.targetSoc}% bereikt; vasthouden op 0 W tot de eindtijd`);
+      }
+    } else {
+      await this._resumeIfStalled(session, status);
+    }
+  }
+
+  /**
+   * Laadt de batterij tijdens een sessie niet (meer), dan het Passive-commando
+   * opnieuw sturen; zie RESUME_MIN_W.
+   */
+  async _resumeIfStalled(session, status) {
+    const power = status && Number.isFinite(status.power) ? status.power : null; // + = laden
+    if (power === null) return;
+
+    if (power >= RESUME_MIN_W) {
+      if (session.stalledSince || session.resumes) {
+        await this._setSession({ ...session, stalledSince: null, resumes: 0 });
+      }
+      return;
+    }
+
+    const now = Date.now();
+    if (!session.stalledSince) {
+      // Eerste ronde zonder vermogen: de batterij krijgt RESUME_AFTER_MS de tijd
+      // (opstarten na het schakelen, of een korte dip).
+      await this._setSession({ ...session, stalledSince: now });
+      return;
+    }
+    if (now - session.stalledSince < RESUME_AFTER_MS) return;
+
+    await this._resumeSession(session, `batterij stond op ${power} W`);
+  }
+
+  /**
+   * Het Passive-commando van de sessie opnieuw sturen voor de resterende tijd:
+   * met het laadvermogen, of met 0 W als de sessie vasthoudt. Telt mee voor
+   * RESUME_MAX; lukt het zo vaak achter elkaar niet, dan stopt de sessie.
+   */
+  async _resumeSession(session, reason) {
+    const now = Date.now();
+    const resumes = (session.resumes || 0) + 1;
+    if (resumes > RESUME_MAX) {
+      await this._endChargeSession(`${reason}; ${RESUME_MAX} keer opnieuw gestuurd zonder resultaat`);
+      return;
+    }
+
+    const remaining = Math.max(60, Math.round((session.endsAt - now) / 1000));
+    const cdEndsAt = now + (remaining + CD_TIME_MARGIN) * 1000;
+    this._cdEndsAt = cdEndsAt;
+    await this._saveAftercare();
+    await this._setSession({ ...session, cdEndsAt, resumedAt: now, stalledSince: null, resumes });
+    const watt = session.holding ? 0 : session.power;
+    try {
+      await this.setMode('Passive', {
+        power: session.holding ? 0 : PASSIVE_CHARGE_SIGN * session.power,
+        cdTime: remaining + CD_TIME_MARGIN,
+        keepSession: true,
+      });
+      await this._logEvent(`Sessie: ${reason}; Passive ${watt} W opnieuw gestuurd (${resumes}e keer), nog ${Math.round(remaining / 60)} min`);
+    } catch (err) {
+      await this._logEvent(`Sessie: ${reason}; opnieuw sturen mislukt (${err.message}), volgende ronde opnieuw`);
+    }
+  }
+
+  /**
+   * Een regel in het logboek van sessiegebeurtenissen (zie EVENT_LOG_KEY).
+   * Mag nooit iets tegenhouden: fouten worden alleen gelogd.
+   */
+  async _logEvent(text) {
+    this.log(text);
+    try {
+      const nu = new Date();
+      let tijd;
+      try {
+        tijd = new Intl.DateTimeFormat('nl-NL', {
+          day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+          timeZone: this.homey.clock.getTimezone(),
+        }).format(nu).replace(',', '');
+      } catch (err) {
+        tijd = `${nu.toISOString().slice(5, 19).replace('T', ' ')} UTC`;
+      }
+      if (!Array.isArray(this._events)) this._events = [];
+      this._events.push(`${tijd} ${text}`);
+      if (this._events.length > EVENT_LOG_MAX) this._events = this._events.slice(-EVENT_LOG_MAX);
+      await this.setStoreValue(EVENT_LOG_KEY, this._events);
+      await this.setSettings({ [EVENT_LOG_SETTING]: this._events.join('\n') });
+    } catch (err) {
+      this.log('Logboek bijwerken mislukt:', err.message);
     }
   }
 
@@ -546,7 +729,21 @@ module.exports = class VenusADevice extends Homey.Device {
     this._aftercareUntil = Math.max(Date.now() + AFTERCARE_MS, this._cdEndsAt + CD_AFTERCARE_MS);
     this._restoreMode = null;
     this._restorePending = true;
+    await this._saveAftercare();
     await this._restoreAfterSession();
+  }
+
+  /** De nazorg in de store zetten (alleen als er iets veranderd is); zie AFTERCARE_KEY. */
+  async _saveAftercare() {
+    const waarde = {
+      cdEndsAt: this._cdEndsAt || 0,
+      aftercareUntil: this._aftercareUntil || 0,
+      restoreMode: this._restoreMode || null,
+    };
+    const tekst = JSON.stringify(waarde);
+    if (tekst === this._aftercareSaved) return;
+    this._aftercareSaved = tekst;
+    await this.setStoreValue(AFTERCARE_KEY, waarde).catch((err) => this.log(err.message));
   }
 
   async _restoreAfterSession() {
@@ -555,9 +752,9 @@ module.exports = class VenusADevice extends Homey.Device {
     try {
       await this.setMode(mode, { enable, keepSession: true });
       this._restorePending = false;
-      this.log(`Na het laden teruggezet naar ${mode}`);
+      await this._logEvent(`Teruggezet naar ${mode}`);
     } catch (err) {
-      this.error(`Terugzetten naar ${mode} mislukt, volgende ronde opnieuw:`, err.message);
+      await this._logEvent(`Terugzetten naar ${mode} mislukt (${err.message}), volgende ronde opnieuw`);
     }
   }
 
@@ -573,7 +770,7 @@ module.exports = class VenusADevice extends Homey.Device {
     this._session = null;
     this._clearSessionTimer();
     await this.unsetStoreValue(SESSION_KEY).catch((err) => this.log(err.message));
-    this.log(`Laadsessie beëindigd: ${reason}`);
+    await this._logEvent(`Sessie beëindigd: ${reason}`);
   }
 
   /**
@@ -603,16 +800,17 @@ module.exports = class VenusADevice extends Homey.Device {
    * @param {MarstekClient} client
    */
   async _syncEnergy(client) {
-    const [status, batterij] = await Promise.all([
-      client.getStatus().catch((err) => {
-        this.log('ES.GetStatus mislukt:', err.message);
-        return null;
-      }),
-      client.getBatteryStatus().catch((err) => {
-        this.log('Bat.GetStatus mislukt:', err.message);
-        return null;
-      }),
-    ]);
+    // Na elkaar, niet tegelijk: volgens Marstek-support raakt de UDP-server van
+    // de batterij overbelast als berichten te snel na elkaar komen.
+    const status = await client.getStatus().catch((err) => {
+      this.log('ES.GetStatus mislukt:', err.message);
+      return null;
+    });
+    await new Promise((resolve) => this.homey.setTimeout(resolve, 1000));
+    const batterij = await client.getBatteryStatus().catch((err) => {
+      this.log('Bat.GetStatus mislukt:', err.message);
+      return null;
+    });
 
     await this._applyEnergy(parseStatus(status), parseStatus(batterij));
   }
@@ -621,6 +819,7 @@ module.exports = class VenusADevice extends Homey.Device {
     if (!mode) return;
 
     const changed = this._mode !== mode;
+    const vorige = this._mode;
     this._mode = mode;
     this._modeUpdatedAt = Date.now();
 
@@ -641,7 +840,8 @@ module.exports = class VenusADevice extends Homey.Device {
     }
 
     if (changed) {
-      this.log(`Modus gewijzigd naar ${mode}`);
+      if (vorige) await this._logEvent(`Modus ${vorige} -> ${mode}`);
+      else this.log(`Modus gewijzigd naar ${mode}`);
       this._modeChangedTrigger
         .trigger(this, { mode })
         .catch((err) => this.log('Trigger mode_changed mislukt:', err.message));
@@ -679,6 +879,9 @@ module.exports = class VenusADevice extends Homey.Device {
       ['meter_power.charged', status && status.chargedKwh, 100],
       ['meter_power.discharged', status && status.dischargedKwh, 100],
       ['measure_temperature', batterij && batterij.temperature, 10],
+      // Opgeslagen energie: bat_capacity (Wh) uit Bat.GetStatus, als kWh.
+      ['meter_power.capacity', batterij && Number.isFinite(batterij.capacityWh)
+        ? batterij.capacityWh / 1000 : null, 100],
     ];
 
     for (const [capability, waarde, factor] of waarden) {
@@ -792,6 +995,9 @@ module.exports = class VenusADevice extends Homey.Device {
 
   _modeToOnoff(mode) {
     if (!mode) return false;
+    // Tijdens "Laden van het net" staat de batterij op Passive. Als Passive ook
+    // de uit-modus is (mode_off), zou Homey "uit" tonen terwijl hij laadt.
+    if (this._session) return true;
     const { modeOff } = this._getSettings();
     return String(mode).toLowerCase() !== String(modeOff).toLowerCase();
   }
