@@ -58,5 +58,9 @@
   "0.5.2": {
     "en": "Charging from the grid: a battery that reaches its target now holds at 0 W until the end time instead of returning to its normal mode, so it no longer discharges into a second battery that is still charging. A battery that drops out of Passive during a session is put back. New read-only log of session events in the device settings.",
     "nl": "Laden van het net: een batterij die zijn doel bereikt, blijft nu tot de eindtijd op 0 W staan in plaats van terug te gaan naar de gewone modus. Zo ontlaadt hij niet meer in een tweede batterij die nog laadt. Valt een batterij tijdens een sessie uit Passive, dan zet de app hem terug. Nieuw: een logboek van sessiegebeurtenissen (alleen lezen) in de apparaatinstellingen."
+  },
+  "0.5.3": {
+    "en": "Charging from the grid: a battery that stops charging by itself during a session is restarted after about 1 minute instead of 2. The session log in the device settings now keeps the last 200 events instead of 40.",
+    "nl": "Laden van het net: een batterij die tijdens een sessie vanzelf stopt met laden, wordt na ongeveer 1 minuut opnieuw gestart in plaats van na 2. Het logboek in de apparaatinstellingen bewaart nu de laatste 200 gebeurtenissen in plaats van 40."
   }
 }

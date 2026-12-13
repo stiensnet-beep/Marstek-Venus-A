@@ -1,6 +1,6 @@
 # Marstek Venus voor Homey — **BETA**
 
-**Gemaakt door JPD** · versie `0.5.2` (BETA) · Homey SDK 3 (lokaal)
+**Gemaakt door JPD** · versie `0.5.3` (BETA) · Homey SDK 3 (lokaal)
 
 > Homey staat geen pre-release versienummers toe (`0.1.0-beta.1` werd door de validator
 > geweigerd). In het app-manifest staat daarom `0.1.0`; de BETA-status blijkt uit de
@@ -351,3 +351,4 @@ node tools\marstek-cli.js --host 192.168.1.51 wifi-status
 | `0.5.0` | 06-12-2026 | Venus E 3.0 volledig getest in deze app (naam "Marstek Venus A / E"); opgeslagen energie (kWh) als capaciteit. |
 | `0.5.1` | 06-12-2026 | Nazorg ook na "uit" en binnen 5 minuten weer "aan"; nazorg overleeft een herstart van de app; energie en temperatuur na elkaar uitlezen in plaats van tegelijk. |
 | `0.5.2` | 07-12-2026 | Vasthouden op 0 W na het bereiken van het doel; commando opnieuw sturen als de batterij uit Passive valt; logboek van sessiegebeurtenissen in de apparaatinstellingen. |
+| `0.5.3` | 13-12-2026 | Hervatten na 0 W na ±1 minuut in plaats van 2 (de Venus A verloor ±15 % laadtijd aan pauzes); logboek bewaart 200 gebeurtenissen in plaats van 40. |

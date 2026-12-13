@@ -79,9 +79,15 @@ const CD_AFTERCARE_MS = 600 * 1000;
  * Daarom: loopt er een sessie, is het doel niet bereikt en laadt hij al
  * RESUME_AFTER_MS lang minder dan RESUME_MIN_W, dan het commando opnieuw sturen.
  * Na RESUME_MAX keer zonder resultaat stopt de sessie (de batterij wil niet).
+ *
+ * Sinds 0.5.3 is dat ±1 minuut (was 2): bij poll 60 s de tweede ronde op rij
+ * zonder vermogen. 50 s in plaats van 60 vangt een ronde op die door een retry
+ * iets later begon. Op 8-12-2026 bleef de A zes keer ±3 minuten op 0 W staan
+ * en verloor zo 15 % van zijn laadtijd; na een commando laadt hij binnen een
+ * minuut weer (8-12 03:30:01 -> 03:31:01, 12-12 06:15:01 -> 06:16:00).
  */
 const RESUME_MIN_W = 50;
-const RESUME_AFTER_MS = 2 * 60 * 1000;
+const RESUME_AFTER_MS = 50 * 1000;
 const RESUME_MAX = 10;
 
 /**
@@ -127,10 +133,12 @@ const SWITCH_GRACE_MS = 45 * 1000;
  * Logboek van sessiegebeurtenissen: de laatste EVENT_LOG_MAX regels in de
  * store en als tekst in de apparaatinstelling EVENT_LOG_SETTING, zodat
  * achteraf (ook via de Web API) te zien is waarom een batterij stopte.
+ * Sinds 0.5.3 200 regels (was 40): de Venus E schrijft tijdens een Tesla-sessie
+ * veel moduswissels, en op 13-12-2026 waren de nachten van 7-10 dec al weg.
  */
 const EVENT_LOG_KEY = 'event_log';
 const EVENT_LOG_SETTING = 'sessie_logboek';
-const EVENT_LOG_MAX = 40;
+const EVENT_LOG_MAX = 200;
 
 module.exports = class VenusADevice extends Homey.Device {
 

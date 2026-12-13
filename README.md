@@ -1,6 +1,6 @@
 # Marstek Venus — Homey app (**BETA**)
 
-**Gemaakt door JPD** · versie `0.5.2` (BETA) · Homey SDK 3 (lokaal)
+**Gemaakt door JPD** · versie `0.5.3` (BETA) · Homey SDK 3 (lokaal)
 
 > **BETA:** de app werkt en is getest op een **Venus E 3.0** en een **Venus A** (beide
 > fw 151, eerder fw 150 en 148), maar is nog niet breed uitgerold en is geen officiele Marstek-integratie.
@@ -77,7 +77,8 @@ daar niets aan toe en kan naast die app bestaan.
 
   Wat de app tijdens een sessie zelf regelt:
   - **Hervatten:** zakt de batterij in `Passive` vanzelf naar 0 W, of valt hij uit
-    `Passive` (beide gezien op fw 151), dan stuurt de app het commando opnieuw. Kies je
+    `Passive` (beide gezien op fw 151), dan stuurt de app het commando opnieuw: bij 0 W
+    na ongeveer 1 minuut (sinds 0.5.3; was 2), bij een andere modus meteen. Kies je
     tijdens een sessie in de Marstek-app een andere modus, dan wordt dat dus
     teruggedraaid; stop de sessie via Homey.
   - **Vasthouden** (sinds 0.5.2): is het doel bereikt terwijl de tijd nog loopt, dan
@@ -302,7 +303,7 @@ IP's met je router (of met de netwerkinfo in de Marstek-app) en koppel alleen de
 | **Vermogen in Manual-modus** | `800` | Watt voor `Manual` en `Passive`, bij aan/uit en bij de flowkaart zonder eigen vermogen |
 | **Schemaslot voor Manual** | `0` | Tijdslot (0-9) van het batterijschema dat `Manual` schrijft; kies er een dat je in de Marstek-app niet gebruikt |
 | **WiFi van de batterij** | *automatisch* | Alleen-lezen: SSID, signaalsterkte, IP, gateway/subnetmasker en MAC, gevuld uit `Wifi.GetStatus` |
-| **Logboek laadsessies** | *automatisch* | Alleen-lezen (sinds 0.5.2): de laatste 40 gebeurtenissen met tijdstip, zoals start en einde van een sessie, hervatten en elke moduswissel |
+| **Logboek laadsessies** | *automatisch* | Alleen-lezen (sinds 0.5.2): de laatste 200 gebeurtenissen (was 40 tot 0.5.3) met tijdstip, zoals start en einde van een sessie, hervatten en elke moduswissel |
 
 Het "aan/uit"-vinkje in Homey wordt afgeleid uit de modus: **uit = de modus die bij
 uitschakelen is ingesteld**, elke andere modus betekent **aan**. Kies je voor aan én
