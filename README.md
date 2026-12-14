@@ -21,8 +21,10 @@ cd Marstek-Venus-A
 homey app install                           # of: homey app run (ontwikkelmodus)
 ```
 
-Geen Git? Download de ZIP via de groene **Code**-knop → *Download ZIP*, pak hem uit en
-voer `homey app install` uit in die map.
+Geen Git? Download de ZIP van de nieuwste versie bij **Releases**
+(<https://github.com/stiensnet-beep/Marstek-Venus-A/releases>), pak hem uit en voer
+`homey app install` uit in die map. Een nieuwe versie komt niet vanzelf op je Homey: de app
+staat (nog) niet in de Homey App Store, dus download en installeer hem dan opnieuw.
 
 > **Voorwaarde:** de **Local API** van de batterij moet aan staan. Dat gebeurt via
 > Bluetooth met de Marstek BLE Test Tool
